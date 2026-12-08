@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checklist Pokédex – Primera Generación</title>
+<style>
+  :root { --red:#d93b3b; --bg:#f4f1ea; --card:#fff; --ink:#222; --muted:#777; --ok:#2e9e5b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16181d; --card:#232730; --ink:#eee; --muted:#9aa; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--red); color:#fff; padding:1.2rem 1rem .8rem; position:sticky; top:0; z-index:5; box-shadow:0 2px 6px #0004; }
+  h1 { margin:0 0 .6rem; font-size:1.4rem; text-align:center; }
+  .bar { height:14px; background:#0003; border-radius:7px; overflow:hidden; max-width:700px; margin:0 auto; }
+  .bar > div { height:100%; width:0; background:#ffd84d; transition:width .3s; }
+  .count { text-align:center; margin:.4rem 0; font-weight:600; }
+  .tools { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center; margin-top:.4rem; }
+  input[type=search], select, button { padding:.45rem .7rem; border-radius:8px; border:0; font-size:.95rem; }
+  button { background:#fff; color:var(--red); font-weight:600; cursor:pointer; }
+  button:hover { background:#ffe9e9; }
+  main { max-width:1100px; margin:1rem auto; padding:0 .8rem 3rem; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:.7rem; }
+  label.card { background:var(--card); border-radius:12px; padding:.6rem; text-align:center; cursor:pointer; position:relative; border:2px solid transparent; box-shadow:0 1px 3px #0002; transition:.15s; user-select:none; }
+  label.card:hover { transform:translateY(-2px); }
+  label.card input { position:absolute; top:8px; left:8px; width:20px; height:20px; accent-color:var(--ok); }
+  label.card img { width:96px; height:96px; image-rendering:pixelated; filter:grayscale(1) opacity(.45); transition:.2s; }
+  label.card.caught { border-color:var(--ok); }
+  label.card.caught img { filter:none; }
+  .num { color:var(--muted); font-size:.8rem; }
+  .name { font-weight:600; }
+  .empty { grid-column:1/-1; text-align:center; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pokédex – Primera Generación</h1>
+  <div class="bar"><div id="fill"></div></div>
+  <div class="count" id="count"></div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Buscar nombre o número…">
+    <select id="filter">
+      <option value="all">Todos</option>
+      <option value="caught">Capturados</option>
+      <option value="missing">Faltantes</option>
+    </select>
+    <button id="markAll">Marcar todos</button>
+    <button id="reset">Reiniciar</button>
+  </div>
+</header>
+<main id="grid"></main>
+
+<script>
+const NAMES = "Bulbasaur,Ivysaur,Venusaur,Charmander,Charmeleon,Charizard,Squirtle,Wartortle,Blastoise,Caterpie,Metapod,Butterfree,Weedle,Kakuna,Beedrill,Pidgey,Pidgeotto,Pidgeot,Rattata,Raticate,Spearow,Fearow,Ekans,Arbok,Pikachu,Raichu,Sandshrew,Sandslash,Nidoran♀,Nidorina,Nidoqueen,Nidoran♂,Nidorino,Nidoking,Clefairy,Clefable,Vulpix,Ninetales,Jigglypuff,Wigglytuff,Zubat,Golbat,Oddish,Gloom,Vileplume,Paras,Parasect,Venonat,Venomoth,Diglett,Dugtrio,Meowth,Persian,Psyduck,Golduck,Mankey,Primeape,Growlithe,Arcanine,Poliwag,Poliwhirl,Poliwrath,Abra,Kadabra,Alakazam,Machop,Machoke,Machamp,Bellsprout,Weepinbell,Victreebel,Tentacool,Tentacruel,Geodude,Graveler,Golem,Ponyta,Rapidash,Slowpoke,Slowbro,Magnemite,Magneton,Farfetch'd,Doduo,Dodrio,Seel,Dewgong,Grimer,Muk,Shellder,Cloyster,Gastly,Haunter,Gengar,Onix,Drowzee,Hypno,Krabby,Kingler,Voltorb,Electrode,Exeggcute,Exeggutor,Cubone,Marowak,Hitmonlee,Hitmonchan,Lickitung,Koffing,Weezing,Rhyhorn,Rhydon,Chansey,Tangela,Kangaskhan,Horsea,Seadra,Goldeen,Seaking,Staryu,Starmie,Mr. Mime,Scyther,Jynx,Electabuzz,Magmar,Pinsir,Tauros,Magikarp,Gyarados,Lapras,Ditto,Eevee,Vaporeon,Jolteon,Flareon,Porygon,Omanyte,Omastar,Kabuto,Kabutops,Aerodactyl,Snorlax,Articuno,Zapdos,Moltres,Dratini,Dragonair,Dragonite,Mewtwo,Mew".split(",");
+const KEY = "pokedex-gen1-caught";
+let caught = new Set(JSON.parse(localStorage.getItem(KEY) || "[]"));
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(3, "0");
+
+const grid = $("grid");
+NAMES.forEach((name, i) => {
+  const n = i + 1;
+  const el = document.createElement("label");
+  el.className = "card";
+  el.dataset.n = n;
+  el.dataset.name = name.toLowerCase();
+  el.innerHTML = `<input type="checkbox"><img loading="lazy" alt="${name}" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${n}.png"><div class="num">#${pad(n)}</div><div class="name">${name}</div>`;
+  el.querySelector("input").addEventListener("change", e => {
+    e.target.checked ? caught.add(n) : caught.delete(n);
+    save(); render();
+  });
+  grid.appendChild(el);
+});
+const empty = document.createElement("div");
+empty.className = "empty"; empty.textContent = "Sin resultados"; empty.hidden = true;
+grid.appendChild(empty);
+
+function save() { localStorage.setItem(KEY, JSON.stringify([...caught])); }
+
+function render() {
+  const q = $("q").value.trim().toLowerCase(), f = $("filter").value;
+  let shown = 0;
+  grid.querySelectorAll(".card").forEach(el => {
+    const n = +el.dataset.n, c = caught.has(n);
+    el.classList.toggle("caught", c);
+    el.querySelector("input").checked = c;
+    const matchQ = !q || el.dataset.name.includes(q) || String(n) === q.replace(/^#?0*/, "") || pad(n).includes(q);
+    const matchF = f === "all" || (f === "caught" ? c : !c);
+    el.hidden = !(matchQ && matchF);
+    if (!el.hidden) shown++;
+  });
+  empty.hidden = shown > 0;
+  $("count").textContent = `${caught.size} / 151 capturados`;
+  $("fill").style.width = (caught.size / 151 * 100) + "%";
+}
+
+$("q").addEventListener("input", render);
+$("filter").addEventListener("change", render);
+$("markAll").addEventListener("click", () => { caught = new Set(NAMES.map((_, i) => i + 1)); save(); render(); });
+$("reset").addEventListener("click", () => { if (confirm("¿Borrar todo el progreso?")) { caught.clear(); save(); render(); } });
+render();
+</script>
+</body>
+</html>
